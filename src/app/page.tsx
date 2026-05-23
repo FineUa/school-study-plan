@@ -1,101 +1,154 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { Store, AlertTriangle, CheckCircle } from "lucide-react";
+import { DashboardLayout } from "./dashboard-layout";
+import { Topbar } from "@/components/layout/Topbar";
+import { Card, CardBody } from "@/components/ui/Card";
+import { PageSpinner } from "@/components/ui/Spinner";
+import { RiskBadge, MerchantStatusBadge } from "@/components/ui/Badge";
+import { listMerchants } from "@/lib/api";
+import { Merchant } from "@/lib/types";
+
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  color,
+}: {
+  label: string;
+  value: number;
+  icon: React.ElementType;
+  color: string;
+}) {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <Card>
+      <CardBody className="flex items-center gap-4">
+        <div className={`p-3 rounded-lg ${color}`}>
+          <Icon className="h-5 w-5 text-white" />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <div>
+          <div className="text-2xl font-bold text-gray-900">{value}</div>
+          <div className="text-sm text-gray-500">{label}</div>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+export default function DashboardPage() {
+  const { data: merchants, isLoading } = useQuery({
+    queryKey: ["merchants"],
+    queryFn: listMerchants,
+  });
+
+  const total = merchants?.length ?? 0;
+  const prohibited = merchants?.filter((m) => m.risk_level === "PROHIBITED").length ?? 0;
+  const high = merchants?.filter((m) => m.risk_level === "HIGH").length ?? 0;
+  const clear = merchants?.filter((m) => m.risk_level === "LOW").length ?? 0;
+
+  const recentAtRisk = merchants
+    ?.filter((m) => m.risk_level === "PROHIBITED" || m.risk_level === "HIGH")
+    .slice(0, 10) ?? [];
+
+  return (
+    <DashboardLayout>
+      <Topbar title="Dashboard" />
+      <div className="p-6 space-y-6">
+        {isLoading ? (
+          <PageSpinner />
+        ) : (
+          <>
+            {/* Stats */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard label="Total Merchants" value={total} icon={Store} color="bg-blue-500" />
+              <StatCard label="Prohibited" value={prohibited} icon={AlertTriangle} color="bg-red-500" />
+              <StatCard label="High Risk" value={high} icon={AlertTriangle} color="bg-orange-500" />
+              <StatCard label="Low Risk / Clear" value={clear} icon={CheckCircle} color="bg-green-500" />
+            </div>
+
+            {/* At-risk merchants */}
+            <Card>
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="font-semibold text-gray-900">
+                  High Risk &amp; Prohibited Merchants
+                </h2>
+                <Link
+                  href="/merchants"
+                  className="text-sm text-blue-600 hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+              {recentAtRisk.length === 0 ? (
+                <CardBody>
+                  <p className="text-sm text-gray-500 text-center py-4">
+                    No high-risk merchants found.
+                  </p>
+                </CardBody>
+              ) : (
+                <div className="divide-y divide-gray-50">
+                  {recentAtRisk.map((m: Merchant) => (
+                    <Link
+                      key={m.id}
+                      href={`/merchants/${m.id}`}
+                      className="flex items-center justify-between px-6 py-3 hover:bg-gray-50 transition-colors"
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{m.name}</div>
+                        <div className="text-xs text-gray-400">{m.domain}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MerchantStatusBadge status={m.status} />
+                        <RiskBadge level={m.risk_level} />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Recent merchants */}
+            <Card>
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="font-semibold text-gray-900">Recent Merchants</h2>
+                <Link
+                  href="/merchants/new"
+                  className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-md hover:bg-blue-700 transition-colors"
+                >
+                  + Add Merchant
+                </Link>
+              </div>
+              <div className="divide-y divide-gray-50">
+                {(merchants ?? []).slice(0, 8).map((m: Merchant) => (
+                  <Link
+                    key={m.id}
+                    href={`/merchants/${m.id}`}
+                    className="flex items-center justify-between px-6 py-3 hover:bg-gray-50 transition-colors"
+                  >
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">{m.name}</div>
+                      <div className="text-xs text-gray-400">{m.domain}</div>
+                    </div>
+                    <RiskBadge level={m.risk_level} />
+                  </Link>
+                ))}
+                {total === 0 && (
+                  <CardBody>
+                    <p className="text-sm text-gray-500 text-center py-4">
+                      No merchants yet.{" "}
+                      <Link href="/merchants/new" className="text-blue-600 hover:underline">
+                        Add the first one.
+                      </Link>
+                    </p>
+                  </CardBody>
+                )}
+              </div>
+            </Card>
+          </>
+        )}
+      </div>
+    </DashboardLayout>
   );
 }
